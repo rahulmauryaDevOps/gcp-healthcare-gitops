@@ -148,7 +148,6 @@ def delete_patient(patient_id):
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
-EOFcd ~/gcp-healthcare-gitops/app
 
 cat << 'EOF' > app.py
 from flask import Flask, jsonify, request, render_template_string
