@@ -1,7 +1,7 @@
 replicaCount: 2
 image:
   repository: asia-south1-docker.pkg.dev/production-grade-demo/healthcare-apps/patient-service
-  tag: "v1"
+  tag: "debf91c"
   pullPolicy: IfNotPresent
 
 service:
