@@ -1,0 +1,54 @@
+name: CI/CD - Build Image & Trigger ArgoCD
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "app/**"
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  PROJECT_ID: production-grade-demo
+  REGION: asia-south1
+  REPO_NAME: healthcare-apps
+  IMAGE_NAME: patient-service
+
+jobs:
+  build-and-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Python Syntax Check
+        run: python3 -m py_compile app/app.py
+
+      - name: GCP Keyless Auth (OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: "projects/508973586440/locations/global/workloadIdentityPools/github-pool/providers/github-provider"
+          service_account: "github-actions-ci@production-grade-demo.iam.gserviceaccount.com"
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build & Push Image
+        id: build
+        run: |
+          IMAGE_TAG=${GITHUB_SHA::7}
+          FULL_IMAGE="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.IMAGE_NAME }}:${IMAGE_TAG}"
+          docker build -t $FULL_IMAGE ./app
+          docker push $FULL_IMAGE
+          echo "tag=$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Update Helm Tag in Git
+        run: |
+          sed -i 's/tag: ".*"/tag: "${{ steps.build.outputs.tag }}"/' helm/patient-service/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add helm/patient-service/values.yaml
+          git commit -m "ci: deploy image ${{ steps.build.outputs.tag }} [skip ci]"
+          git push
